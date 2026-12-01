@@ -5,7 +5,7 @@ GET {{CatalogueService.Api_HostAddress}}/health/dbcheck
 Accept: application/json
 
 ### Get all products
-GET {{CatalogueService.Api_HostAddress}}/api/products?search=07&sortBy=price&sortOrder=desc
+GET {{CatalogueService.Api_HostAddress}}/api/products?search=laptop&sortBy=price&sortOrder=desc
 Accept: application/json
 
 ### Create a product
@@ -37,6 +37,11 @@ Content-Type: application/json
   "description": "",
   "price": 0
 }
+
+### Get Total Count 
+# @name getCount
+Get {{CatalogueService.Api_HostAddress}}/api/products/products-count
+Accept: application/json
 
 ### Seed products (Development only)
 # @name seedProducts

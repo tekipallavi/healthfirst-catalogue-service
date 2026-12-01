@@ -8,10 +8,11 @@ public sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> opti
 {
     public DbSet<Product> Products => Set<Product>();
 
+    public DbSet<ProductImage> ProductImages => Set<ProductImage>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         var product = modelBuilder.Entity<Product>();
-
         product.HasKey(x => x.Id);
         product.Property(x => x.Name).HasMaxLength(200).IsRequired();
         product.Property(x => x.Description).HasMaxLength(1000).IsRequired();
@@ -20,5 +21,16 @@ public sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> opti
         product.Property(x => x.Quantity).IsRequired();
         product.Property(x => x.CreatedAt).IsRequired();
         product.HasIndex(x => x.Name);
+
+
+        var productImage = modelBuilder.Entity<ProductImage>();
+        productImage.HasKey(x => x.id);
+        productImage.Property(x => x.ProductId).IsRequired();
+        productImage.Property(x => x.BlobName).HasMaxLength(200).IsRequired();
+        productImage.Property(x => x.originalFileName).HasMaxLength(200);
+        productImage.Property(x => x.ContentType).HasMaxLength(100).IsRequired();
+        productImage.Property(x => x.FileSize).IsRequired();
+        productImage.Property(x => x.isPrimary).IsRequired();
+        productImage.Property(x => x.createdAt).IsRequired();
     }
 }

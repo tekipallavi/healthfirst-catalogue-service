@@ -85,6 +85,16 @@ public static class ProductEndpoints
         .Produces<ProductResponse>(StatusCodes.Status201Created)
         .ProducesValidationProblem();
 
+        products.MapGet("/products-count", async Task<int> (IProductService productService, CancellationToken cancellationToken) =>
+        {
+            var count = await productService.GetProductsCount(cancellationToken);
+            return count;
+        })
+        .WithName("ProductsCount")
+        .WithDescription("Get totla products count")
+        .Produces(StatusCodes.Status200OK);
+
+
         
         return api;
     }

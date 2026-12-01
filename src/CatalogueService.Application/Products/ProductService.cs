@@ -27,6 +27,7 @@ public sealed class ProductService(IProductRepository productRepository) : IProd
         return ToDto(product);
     }
 
+    public async Task<int> GetProductsCount(CancellationToken cancellationToken) => await productRepository.GetProductsCountAsync();
     private static ProductDto ToDto(Product product) =>
         new(
             product.Id,

@@ -37,4 +37,7 @@ public sealed class ProductRepository(CatalogueDbContext dbContext) : IProductRe
         await dbContext.Products.AddAsync(product, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task<int> GetProductsCountAsync() => 
+        await dbContext.Products.CountAsync();
 }
