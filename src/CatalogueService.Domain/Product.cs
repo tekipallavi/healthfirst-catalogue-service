@@ -25,4 +25,6 @@ public sealed class Product
     public DateTime CreatedAt { get; private set; }
 
     public int Quantity { get; private set; } = 0;
+
+    public List<ProductImage> Images {get; set;} = new List<ProductImage>();
 }

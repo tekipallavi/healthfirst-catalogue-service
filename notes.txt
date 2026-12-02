@@ -1,6 +1,5 @@
 :::run and watch
-dotnet run --project  
-src/CatalogueService.Api --run-profile https --watch
+dotnet watch run --project src/CatalogueService.Api --launch-profile https
 
 :::create migration
 dotnet ef migrations add MakeProductQuantityRequired \

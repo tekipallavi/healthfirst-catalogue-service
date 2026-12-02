@@ -32,5 +32,7 @@ public sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> opti
         productImage.Property(x => x.FileSize).IsRequired();
         productImage.Property(x => x.isPrimary).IsRequired();
         productImage.Property(x => x.createdAt).IsRequired();
+        productImage.HasOne(x => x.Product).WithMany(x => x.Images).HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
+        
     }
 }

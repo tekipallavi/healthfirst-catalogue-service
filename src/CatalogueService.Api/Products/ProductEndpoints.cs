@@ -95,9 +95,46 @@ public static class ProductEndpoints
         .Produces(StatusCodes.Status200OK);
 
 
-        
+            products.MapPost("{productId}/addimage", async Task<Results<Created<string>, BadRequest>> (Guid productId, IFormFile image, 
+            IProductService productService, ILoggerFactory loggerFactory, CancellationToken cancellationToken) => {
+                var logger = loggerFactory.CreateLogger("CatalogueService.Api.Products");
+                logger.LogInformation(
+                    "Image upload received for product {ProductId}, size {FileSize} bytes",
+                    productId,
+                    image?.Length ?? 0);
+
+            if(image is null || image.Length == 0)
+            {
+                    logger.LogWarning("Image upload for product {ProductId} was empty", productId);
+                return TypedResults.BadRequest();
+            }
+            var blobName = $"{Guid.NewGuid()}{Path.GetExtension(image.FileName)}";
+            var command = new CreateImageCommand(
+                productId,
+                blobName,
+                image.FileName,
+                image.ContentType,
+                image.Length,
+                false
+                );
+            using var imageStream = image.OpenReadStream();
+            await productService.AddImageAsync(imageStream, command, cancellationToken);
+            logger.LogInformation(
+                "Image upload completed for product {ProductId} as blob {BlobName}",
+                productId,
+                blobName);
+            return TypedResults.Created($"/api/products/{productId}/addimage", blobName);
+         })
+         .WithName("AddImageToProduct")
+         .WithDescription("Add image to product")
+         .DisableAntiforgery()
+         .Produces<Guid>(StatusCodes.Status201Created)
+         .Produces(StatusCodes.Status400BadRequest)
+         .ProducesValidationProblem();
         return api;
     }
+    
+   
 
     private static ProductResponse ToResponse(ProductDto product) =>
         new(product.Id, product.Name, product.Description, product.Price, product.Quantity, product.Status, product.CreatedAt);

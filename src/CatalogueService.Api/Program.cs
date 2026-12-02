@@ -16,10 +16,44 @@ builder.Services.AddScoped<IProductService, ProductService>();
 var connectionString = builder.Configuration.GetConnectionString("Catalogue")
     ?? throw new InvalidOperationException(
         "Connection string 'Catalogue' is missing. Configure it before starting the API.");
-builder.Services.AddInfrastructure(connectionString);
+var blobStorageConnectionString = builder.Configuration.GetConnectionString("BlobStorage")
+    ?? throw new InvalidOperationException(
+        "Connection string 'BlobStorage' is missing. Configure it before starting the API.");
+var productContainerName = builder.Configuration.GetConnectionString("ProductContainerName")
+    ?? throw new InvalidOperationException(
+        "Product container name is missing. Configure it before starting the API.");
+builder.Services.AddInfrastructure(connectionString, blobStorageConnectionString, productContainerName);
 builder.Services.AddHealthChecks().AddDbContextCheck<CatalogueDbContext>();
 
 var app = builder.Build();
+
+app.Use(async (context, next) =>
+{
+    var logger = context.RequestServices
+        .GetRequiredService<ILoggerFactory>()
+        .CreateLogger("CatalogueService.Api.Requests");
+    var traceId = context.TraceIdentifier;
+
+    logger.LogInformation(
+        "HTTP {Method} {Path} started. TraceId: {TraceId}",
+        context.Request.Method,
+        context.Request.Path,
+        traceId);
+
+    try
+    {
+        await next(context);
+    }
+    finally
+    {
+        logger.LogInformation(
+            "HTTP {Method} {Path} returned {StatusCode}. TraceId: {TraceId}",
+            context.Request.Method,
+            context.Request.Path,
+            context.Response.StatusCode,
+            traceId);
+    }
+});
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
@@ -41,5 +75,27 @@ if (app.Environment.IsDevelopment())
 
 //register health check
 app.MapHealthChecks("/health/dbcheck");
+app.MapGet("/health/blob", async (IBlobStorage blobStorage, CancellationToken cancellationToken) =>
+{
+    try
+    {
+        await blobStorage.CheckConnectionAsync(cancellationToken);
+        return Results.Ok(new { status = "Healthy", service = "Azure Blob Storage" });
+    }
+    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+    {
+        throw;
+    }
+    catch
+    {
+        return Results.Problem(
+            statusCode: StatusCodes.Status503ServiceUnavailable,
+            title: "Azure Blob Storage is unavailable");
+    }
+});
+
+app.Logger.LogInformation(
+    "Catalogue API starting in {EnvironmentName}; use GET /health/blob to check Azure Blob Storage",
+    app.Environment.EnvironmentName);
 
 app.Run();

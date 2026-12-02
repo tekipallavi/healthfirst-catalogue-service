@@ -1,4 +1,4 @@
-@CatalogueService.Api_HostAddress = http://localhost:5284
+@CatalogueService.Api_HostAddress = https://localhost:7284
 
 ### health check
 GET {{CatalogueService.Api_HostAddress}}/health/dbcheck
@@ -23,6 +23,18 @@ Content-Type: application/json
 ### Get a product by ID
 GET {{CatalogueService.Api_HostAddress}}/api/products/{{createProduct.response.body.$.id}}
 Accept: application/json
+
+### Add a sample image to the created product
+# @name addProductImage
+POST {{CatalogueService.Api_HostAddress}}/api/products/0522b0da-afc6-4fed-a58a-001072a1e888/addimage
+Content-Type: multipart/form-data; boundary=----CatalogueServiceImageBoundary
+
+------CatalogueServiceImageBoundary
+Content-Disposition: form-data; name="Image"; filename="sample.png"
+Content-Type: image/png
+
+< ./sample.png
+------CatalogueServiceImageBoundary--
 
 ### Product not found
 GET {{CatalogueService.Api_HostAddress}}/api/products/00000000-0000-0000-0000-000000000000

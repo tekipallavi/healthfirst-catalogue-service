@@ -2,7 +2,8 @@ using CatalogueService.Domain;
 
 namespace CatalogueService.Application.Products;
 
-public sealed class ProductService(IProductRepository productRepository) : IProductService
+
+public sealed class ProductService(IProductRepository productRepository, IBlobStorage blobStorage) : IProductService
 {
     
     public async Task<ProductDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
@@ -28,6 +29,21 @@ public sealed class ProductService(IProductRepository productRepository) : IProd
     }
 
     public async Task<int> GetProductsCount(CancellationToken cancellationToken) => await productRepository.GetProductsCountAsync();
+
+    public async Task<string> AddImageAsync(Stream image, CreateImageCommand command, CancellationToken cancellationToken = default)
+    {
+        var blobName = await blobStorage.UploadFileAsync(image, command.BlobName, command.ContentType, cancellationToken);
+        var productImage =  new ProductImage(
+            command.ProductId,
+            blobName,
+            command.OriginalFileName,
+            command.ContentType,
+            command.FileSize,
+            command.IsPrimary
+        );
+        await productRepository.AddImageAsync(productImage, cancellationToken);
+        return productImage.BlobName;
+    }
     private static ProductDto ToDto(Product product) =>
         new(
             product.Id,

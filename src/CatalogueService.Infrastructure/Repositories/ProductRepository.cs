@@ -2,10 +2,13 @@ using CatalogueService.Application.Products;
 using CatalogueService.Domain;
 using CatalogueService.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace CatalogueService.Infrastructure.Repositories;
 
-public sealed class ProductRepository(CatalogueDbContext dbContext) : IProductRepository
+public sealed class ProductRepository(
+    CatalogueDbContext dbContext,
+    ILogger<ProductRepository> logger) : IProductRepository
 {
     public Task<Product?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         dbContext.Products.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
@@ -36,6 +39,25 @@ public sealed class ProductRepository(CatalogueDbContext dbContext) : IProductRe
     {
         await dbContext.Products.AddAsync(product, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task AddImageAsync(ProductImage productImage, CancellationToken cancellationToken = default)
+    {
+       var productId =  dbContext.Products.AsNoTracking().Where(product => product.Id == productImage.ProductId).Select( p => p.Id).FirstOrDefault();
+       if(productId == Guid.Empty)
+       {
+        throw new ArgumentException($"Product with ID '{productImage.ProductId}' does not exist.");
+       }
+       await dbContext.ProductImages.AddAsync(productImage, cancellationToken);
+       await dbContext.SaveChangesAsync(cancellationToken);
+
+       var connection = dbContext.Database.GetDbConnection();
+       logger.LogInformation(
+           "Saved product image {ProductImageId} for product {ProductId} to database {DatabaseName} on {DataSource}",
+           productImage.id,
+           productImage.ProductId,
+           connection.Database,
+           connection.DataSource);
     }
 
     public async Task<int> GetProductsCountAsync() => 
