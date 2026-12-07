@@ -30,10 +30,10 @@ POST {{CatalogueService.Api_HostAddress}}/api/products/0522b0da-afc6-4fed-a58a-0
 Content-Type: multipart/form-data; boundary=----CatalogueServiceImageBoundary
 
 ------CatalogueServiceImageBoundary
-Content-Disposition: form-data; name="Image"; filename="sample.png"
-Content-Type: image/png
+Content-Disposition: form-data; name="Image"; filename="sample.pdf"
+Content-Type: application/pdf
 
-< ./sample.png
+< ./sample.pdf
 ------CatalogueServiceImageBoundary--
 
 ### Product not found

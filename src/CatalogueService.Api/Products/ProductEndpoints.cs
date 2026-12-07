@@ -5,34 +5,34 @@ namespace CatalogueService.Api.Products;
 
 public static class ProductEndpoints
 {
-    private static readonly string[] SortFields = [ "name", "price", "status", "createdAt" ]; 
-    private static readonly string[] SortOrders = [ "asc", "desc" ];
+    private static readonly string[] SortFields = ["name", "price", "status", "createdAt"];
+    private static readonly string[] SortOrders = ["asc", "desc"];
     public static RouteGroupBuilder MapProducts(this RouteGroupBuilder api)
     {
         var products = api.MapGroup("/products").WithTags("Products");
 
-        products.MapGet("", async Task<Results<Ok<IReadOnlyList<ProductResponse>>, ValidationProblem> > (
+        products.MapGet("", async Task<Results<Ok<IReadOnlyList<ProductResponse>>, ValidationProblem>> (
             string? search,
             string? sortBy,
             string? sortOrder,
             IProductService productService,
             CancellationToken cancellationToken) =>
         {
-            search = string.IsNullOrWhiteSpace(search)? "" : search.Trim();
-            sortBy = string.IsNullOrWhiteSpace(sortBy)? "createdAt" : SortFields.FirstOrDefault(field => string.Equals(sortBy.Trim(), field, StringComparison.OrdinalIgnoreCase));
-            sortOrder = string.IsNullOrWhiteSpace(sortOrder)? "asc" : SortOrders.FirstOrDefault(order => string.Equals(sortOrder.Trim(), order, StringComparison.OrdinalIgnoreCase));
-          
-            if(sortBy is null || sortOrder is null)
+            search = string.IsNullOrWhiteSpace(search) ? "" : search.Trim();
+            sortBy = string.IsNullOrWhiteSpace(sortBy) ? "createdAt" : SortFields.FirstOrDefault(field => string.Equals(sortBy.Trim(), field, StringComparison.OrdinalIgnoreCase));
+            sortOrder = string.IsNullOrWhiteSpace(sortOrder) ? "asc" : SortOrders.FirstOrDefault(order => string.Equals(sortOrder.Trim(), order, StringComparison.OrdinalIgnoreCase));
+
+            if (sortBy is null || sortOrder is null)
             {
                 var errors = new Dictionary<string, string[]>();
-                if(sortBy is null)
+                if (sortBy is null)
                 {
-                   errors["sortBy"] = ["SortBy should have only Name, Price, CreatedAt"];
-                } 
-                if(sortOrder is null)
+                    errors["sortBy"] = ["SortBy should have only Name, Price, CreatedAt"];
+                }
+                if (sortOrder is null)
                 {
-                   errors["sortOrder"] = ["SortBy should have only asc or desc"];
-                } 
+                    errors["sortOrder"] = ["SortBy should have only asc or desc"];
+                }
                 return TypedResults.ValidationProblem(errors);
             }
             var result = await productService.GetAllAsync(search, sortBy, sortOrder, cancellationToken);
@@ -94,18 +94,29 @@ public static class ProductEndpoints
         .WithDescription("Get totla products count")
         .Produces(StatusCodes.Status200OK);
 
+        products.MapGet("/{blobName}/file", async Task<Results<FileStreamHttpResult, NotFound>> (
+            string blobName,
+            IBlobStorage blobStorage,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await blobStorage.DownloadFileAsync(blobName, cancellationToken);
+            return result is null
+                ? TypedResults.NotFound()
+                : TypedResults.File(result.FileStream, result.ApplicationType);
+        });
 
-            products.MapPost("{productId}/addimage", async Task<Results<Created<string>, BadRequest>> (Guid productId, IFormFile image, 
-            IProductService productService, ILoggerFactory loggerFactory, CancellationToken cancellationToken) => {
-                var logger = loggerFactory.CreateLogger("CatalogueService.Api.Products");
-                logger.LogInformation(
-                    "Image upload received for product {ProductId}, size {FileSize} bytes",
-                    productId,
-                    image?.Length ?? 0);
+        products.MapPost("{productId}/addimage", async Task<Results<Created<string>, BadRequest>> (Guid productId, IFormFile image,
+        IProductService productService, ILoggerFactory loggerFactory, CancellationToken cancellationToken) =>
+        {
+            var logger = loggerFactory.CreateLogger("CatalogueService.Api.Products");
+            logger.LogInformation(
+                "Image upload received for product {ProductId}, size {FileSize} bytes",
+                productId,
+                image?.Length ?? 0);
 
-            if(image is null || image.Length == 0)
+            if (image is null || image.Length == 0)
             {
-                    logger.LogWarning("Image upload for product {ProductId} was empty", productId);
+                logger.LogWarning("Image upload for product {ProductId} was empty", productId);
                 return TypedResults.BadRequest();
             }
             var blobName = $"{Guid.NewGuid()}{Path.GetExtension(image.FileName)}";
@@ -124,17 +135,18 @@ public static class ProductEndpoints
                 productId,
                 blobName);
             return TypedResults.Created($"/api/products/{productId}/addimage", blobName);
-         })
-         .WithName("AddImageToProduct")
-         .WithDescription("Add image to product")
-         .DisableAntiforgery()
-         .Produces<Guid>(StatusCodes.Status201Created)
-         .Produces(StatusCodes.Status400BadRequest)
-         .ProducesValidationProblem();
+        })
+     .WithName("AddImageToProduct")
+     .WithDescription("Add image to product")
+     .DisableAntiforgery()
+     .Produces<Guid>(StatusCodes.Status201Created)
+     .Produces(StatusCodes.Status400BadRequest)
+     .ProducesValidationProblem();
+
+
         return api;
     }
-    
-   
+
 
     private static ProductResponse ToResponse(ProductDto product) =>
         new(product.Id, product.Name, product.Description, product.Price, product.Quantity, product.Status, product.CreatedAt);

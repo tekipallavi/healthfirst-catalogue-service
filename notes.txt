@@ -10,3 +10,11 @@ dotnet ef migrations add MakeProductQuantityRequired \
 dotnet ef database update \
   --project src/CatalogueService.Infrastructure \
   --startup-project src/CatalogueService.Api
+
+
+
+
+
+  Topics
+  :::::Images:::
+  DownloadStreamingAsync to process or serve an image as a stream, DownloadToAsync to save or copy it, and DownloadContentAsync when you need the entire image in memory.

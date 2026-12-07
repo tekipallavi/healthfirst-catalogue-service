@@ -2,6 +2,10 @@ using CatalogueService.Application.Products;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
 using Microsoft.Extensions.Logging;
+using System.ComponentModel;
+using System.Reflection.Metadata;
+using Azure.Storage.Sas;
+using Azure.Storage.Blobs.Specialized;
 
 namespace CatalogueService.Infrastructure.Storage;
 
@@ -17,11 +21,6 @@ public class AzureBlobStorage(
             HttpHeaders = new BlobHttpHeaders { ContentType = contentType }
         };
 
-        logger.LogInformation(
-            "Uploading blob {BlobName} to container {ContainerName}",
-            blobName,
-            containerClient.Name);
-
         try
         {
             await blob.UploadAsync(fileStream, options, cancellationToken);
@@ -31,15 +30,7 @@ public class AzureBlobStorage(
                 containerClient.Name,
                 containerClient.Uri.Host);
             return blob.Name;
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            logger.LogWarning(
-                "Upload of blob {BlobName} to container {ContainerName} was canceled",
-                blobName,
-                containerClient.Name);
-            throw;
-        }
+        }      
         catch (Exception exception)
         {
             logger.LogError(
@@ -51,6 +42,12 @@ public class AzureBlobStorage(
         }
     }
 
+    public async Task<FileDto> DownloadFileAsync(string blobName, CancellationToken cancellationToken = default)
+    {
+       var blobClient = containerClient.GetBlobClient(blobName);
+       var response = await blobClient.DownloadStreamingAsync();
+       return new FileDto(response.Value.Content, response.Value.Details.ContentType);    
+    }
     public async Task CheckConnectionAsync(CancellationToken cancellationToken = default)
     {
         try
