@@ -18,9 +18,9 @@ public class AzureBlobStorage(
         var blob = containerClient.GetBlobClient(blobName);
         var options = new BlobUploadOptions
         {
-            HttpHeaders = new BlobHttpHeaders { ContentType = contentType }
+            HttpHeaders = new BlobHttpHeaders { ContentType = contentType },
+            Conditions = new BlobRequestConditions { IfNoneMatch = new Azure.ETag("*") }
         };
-
         try
         {
             await blob.UploadAsync(fileStream, options, cancellationToken);
@@ -47,6 +47,29 @@ public class AzureBlobStorage(
        var blobClient = containerClient.GetBlobClient(blobName);
        var response = await blobClient.DownloadStreamingAsync();
        return new FileDto(response.Value.Content, response.Value.Details.ContentType);    
+    }
+
+    public async Task<bool> DeleteFileAsync(string blobName, CancellationToken cancellationToken = default)
+    {
+        var blobClient = containerClient.GetBlobClient(blobName);
+        var response = await blobClient.DeleteIfExistsAsync(cancellationToken: cancellationToken);
+        if (response)
+        {
+            logger.LogInformation(
+                "Deleted blob {BlobName} from container {ContainerName} on {BlobHost}",
+                blobName,
+                containerClient.Name,
+                containerClient.Uri.Host);
+        }
+        else
+        {
+            logger.LogWarning(
+                "Blob {BlobName} not found in container {ContainerName} on {BlobHost}",
+                blobName,
+                containerClient.Name,
+                containerClient.Uri.Host);
+        }
+        return response;
     }
     public async Task CheckConnectionAsync(CancellationToken cancellationToken = default)
     {

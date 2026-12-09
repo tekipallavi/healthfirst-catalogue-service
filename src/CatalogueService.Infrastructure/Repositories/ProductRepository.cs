@@ -11,12 +11,15 @@ public sealed class ProductRepository(
     ILogger<ProductRepository> logger) : IProductRepository
 {
     public Task<Product?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
-        dbContext.Products.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+        dbContext.Products
+            .AsNoTracking()
+            .Include(product => product.Images)
+            .FirstOrDefaultAsync(product => product.Id == id, cancellationToken);
 
     public async Task<IReadOnlyList<Product>> GetAllAsync(string search, string sortBy, string sortOrder, CancellationToken cancellationToken = default)
 
     {
-        var products = dbContext.Products.AsNoTracking();
+        var products = dbContext.Products.AsNoTracking().Include(product => product.Images);
         var query = products.Where(p => p.Name.Contains(search) || p.Description.Contains(search));
         query = (sortBy, sortOrder) switch
         {
@@ -58,6 +61,19 @@ public sealed class ProductRepository(
            productImage.ProductId,
            connection.Database,
            connection.DataSource);
+    }
+
+    public async Task<bool> DeleteProductFileAsync(string blobName, CancellationToken cancellationToken = default)
+    {
+        var productImage = await dbContext.ProductImages.FirstOrDefaultAsync(pi => pi.BlobName == blobName, cancellationToken);
+        if (productImage is null)
+        {
+            return false;
+        }   
+
+        dbContext.ProductImages.Remove(productImage);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return true;
     }
 
     public async Task<int> GetProductsCountAsync() => 

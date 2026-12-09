@@ -33,16 +33,51 @@ public sealed class ProductService(IProductRepository productRepository, IBlobSt
     public async Task<string> AddImageAsync(Stream image, CreateImageCommand command, CancellationToken cancellationToken = default)
     {
         var blobName = await blobStorage.UploadFileAsync(image, command.BlobName, command.ContentType, cancellationToken);
-        var productImage =  new ProductImage(
-            command.ProductId,
-            blobName,
-            command.OriginalFileName,
-            command.ContentType,
-            command.FileSize,
-            command.IsPrimary
-        );
-        await productRepository.AddImageAsync(productImage, cancellationToken);
+        ProductImage productImage;
+        try
+        {
+            productImage = new ProductImage(
+                command.ProductId,
+                blobName,
+                command.OriginalFileName,
+                command.ContentType,
+                command.FileSize,
+                command.IsPrimary
+            );
+            await productRepository.AddImageAsync(productImage, cancellationToken);
+        }
+        catch (Exception metadataException)
+        {
+            try
+            {
+                await blobStorage.DeleteFileAsync(blobName, CancellationToken.None);
+            }
+            catch (Exception cleanupException)
+            {
+                throw new AggregateException(
+                    $"Registering image metadata failed and uploaded blob '{blobName}' could not be removed.",
+                    metadataException,
+                    cleanupException);
+            }
+
+            throw;
+        }
+
         return productImage.BlobName;
+    }
+
+    public async Task<string?> DeleteImageAsync(string blobName, CancellationToken cancellationToken)
+
+    {
+        var  productImageDeleted = await productRepository.DeleteProductFileAsync(blobName, cancellationToken);
+        var blobDeleted = false;
+        if(productImageDeleted)
+        {
+            blobDeleted = await blobStorage.DeleteFileAsync(blobName, cancellationToken);
+ 
+        }
+
+        return blobDeleted ? blobName : null;
     }
     private static ProductDto ToDto(Product product) =>
         new(
@@ -52,5 +87,13 @@ public sealed class ProductService(IProductRepository productRepository, IBlobSt
             product.Price,
             product.Quantity,
             product.Status,
-            new DateTimeOffset(product.CreatedAt, TimeSpan.Zero));
+            new DateTimeOffset(product.CreatedAt, TimeSpan.Zero),
+            product.Images.Select(image => new ProductImageDto(
+                image.id,
+                image.BlobName,
+                image.originalFileName,
+                image.ContentType,
+                image.FileSize,
+                image.isPrimary,
+                new DateTimeOffset(image.createdAt, TimeSpan.Zero))).ToArray());
 }

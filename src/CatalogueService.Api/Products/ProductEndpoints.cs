@@ -56,7 +56,7 @@ public static class ProductEndpoints
         })
         .WithName("GetProductById")
         .WithSummary("Get a product by ID")
-        .WithDescription("Returns one product, or 404 if no product has the supplied ID.")
+        .WithDescription("Returns one product and its associated images, or 404 if no product has the supplied ID.")
         .Produces<ProductResponse>(StatusCodes.Status200OK)
         .Produces(StatusCodes.Status404NotFound);
 
@@ -143,11 +143,35 @@ public static class ProductEndpoints
      .Produces(StatusCodes.Status400BadRequest)
      .ProducesValidationProblem();
 
+    products.MapDelete("/{blobName}/delete-file", async Task<Results<Ok, NotFound>> (string blobName, IProductService productService, CancellationToken cancellationToken) =>
+    {
+        var result = await productService.DeleteImageAsync(blobName, cancellationToken);        
+        return result is not null ? TypedResults.Ok() : TypedResults.NotFound();
+    })
+    .WithName("DeleteImageFromProduct")
+    .WithDescription("Delete image from product")
+    .Produces(StatusCodes.Status200OK)
+    .Produces(StatusCodes.Status404NotFound);
 
         return api;
     }
 
 
     private static ProductResponse ToResponse(ProductDto product) =>
-        new(product.Id, product.Name, product.Description, product.Price, product.Quantity, product.Status, product.CreatedAt);
+        new(
+            product.Id,
+            product.Name,
+            product.Description,
+            product.Price,
+            product.Quantity,
+            product.Status,
+            product.CreatedAt,
+            product.Images.Select(image => new ProductImageResponse(
+                image.Id,
+                image.BlobName,
+                image.OriginalFileName,
+                image.ContentType,
+                image.FileSize,
+                image.IsPrimary,
+                image.CreatedAt)).ToArray());
 }

@@ -1,0 +1,114 @@
+using CatalogueService.Application.Products;
+using CatalogueService.Domain;
+
+namespace CatalogueService.UnitTests;
+
+public sealed class ProductServiceTests
+{
+    [Fact]
+    public async Task GetByIdAsync_ReturnsAssociatedImageMetadata()
+    {
+        var product = new Product("Product", "Description", 10m);
+        product.Images.Add(new ProductImage(
+            product.Id,
+            "image.png",
+            "original.png",
+            "image/png",
+            123,
+            true));
+        var service = new ProductService(new StubProductRepository(product: product), new StubBlobStorage());
+
+        var result = await service.GetByIdAsync(product.Id);
+
+        Assert.NotNull(result);
+        var image = Assert.Single(result.Images);
+        Assert.Equal("image.png", image.BlobName);
+        Assert.Equal("original.png", image.OriginalFileName);
+        Assert.Equal("image/png", image.ContentType);
+        Assert.Equal(123, image.FileSize);
+        Assert.True(image.IsPrimary);
+    }
+
+    [Fact]
+    public async Task AddImageAsync_WhenSavingMetadataFails_DeletesBlobAndRethrowsFailure()
+    {
+        var persistenceException = new InvalidOperationException("Database save failed.");
+        var blobStorage = new StubBlobStorage();
+        var service = new ProductService(new StubProductRepository(persistenceException), blobStorage);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.AddImageAsync(Stream.Null, CreateCommand()));
+
+        Assert.Same(persistenceException, exception);
+        Assert.Equal("image.png", blobStorage.DeletedBlobName);
+    }
+
+    [Fact]
+    public async Task AddImageAsync_WhenBlobCleanupAlsoFails_ReportsBothFailures()
+    {
+        var persistenceException = new InvalidOperationException("Database save failed.");
+        var cleanupException = new IOException("Blob deletion failed.");
+        var blobStorage = new StubBlobStorage { DeleteException = cleanupException };
+        var service = new ProductService(new StubProductRepository(persistenceException), blobStorage);
+
+        var exception = await Assert.ThrowsAsync<AggregateException>(
+            () => service.AddImageAsync(Stream.Null, CreateCommand()));
+
+        Assert.Contains(persistenceException, exception.InnerExceptions);
+        Assert.Contains(cleanupException, exception.InnerExceptions);
+    }
+
+    private static CreateImageCommand CreateCommand() =>
+        new(Guid.NewGuid(), "image.png", "original.png", "image/png", 1, false);
+
+    private sealed class StubProductRepository(Exception? addImageException = null, Product? product = null) : IProductRepository
+    {
+        public Task<Product?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+            Task.FromResult(product);
+
+        public Task<IReadOnlyList<Product>> GetAllAsync(
+            string search,
+            string sortBy,
+            string sortOrder,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<Product>>([]);
+
+        public Task AddAsync(Product product, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
+        public Task AddImageAsync(ProductImage productImage, CancellationToken cancellationToken = default) =>
+            addImageException is null ? Task.CompletedTask : Task.FromException(addImageException);
+
+        public Task<bool> DeleteProductFileAsync(string blobName, CancellationToken cancellationToken = default) =>
+            Task.FromResult(false);
+
+        public Task<int> GetProductsCountAsync() => Task.FromResult(0);
+    }
+
+    private sealed class StubBlobStorage : IBlobStorage
+    {
+        public string? DeletedBlobName { get; private set; }
+        public Exception? DeleteException { get; init; }
+
+        public Task<string> UploadFileAsync(
+            Stream fileStream,
+            string blobName,
+            string contentType,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(blobName);
+
+        public Task<FileDto> DownloadFileAsync(string fileName, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<bool> DeleteFileAsync(string blobName, CancellationToken cancellationToken = default)
+        {
+            DeletedBlobName = blobName;
+            return DeleteException is null
+                ? Task.FromResult(true)
+                : Task.FromException<bool>(DeleteException);
+        }
+
+        public Task CheckConnectionAsync(CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+    }
+}

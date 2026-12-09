@@ -9,4 +9,5 @@ public sealed record ProductDto(
     decimal Price,
     int Quantity,
     ProductStatus Status,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    IReadOnlyList<ProductImageDto> Images);

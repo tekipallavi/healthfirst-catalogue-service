@@ -8,4 +8,6 @@ public interface IProductService
 
     Task<string> AddImageAsync(Stream image, CreateImageCommand command, CancellationToken cancellationToken = default);
     Task<int> GetProductsCount(CancellationToken cancellationToken);
+
+    Task<string?> DeleteImageAsync(string blobName, CancellationToken cancellationToken);
 }

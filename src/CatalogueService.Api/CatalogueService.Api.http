@@ -55,6 +55,8 @@ Content-Type: application/json
 Get {{CatalogueService.Api_HostAddress}}/api/products/products-count
 Accept: application/json
 
+@
+
 ### Seed products (Development only)
 # @name seedProducts
 POST {{CatalogueService.Api_HostAddress}}/api/seed?count=999

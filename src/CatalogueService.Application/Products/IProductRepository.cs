@@ -9,5 +9,7 @@ public interface IProductRepository
     Task AddAsync(Product product, CancellationToken cancellationToken = default);
 
     Task AddImageAsync(ProductImage productImage, CancellationToken cancellationToken = default);
+
+    Task<bool> DeleteProductFileAsync(string blobName, CancellationToken cancellationToken = default);
     Task<int> GetProductsCountAsync();
 }
