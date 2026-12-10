@@ -18,3 +18,11 @@ dotnet ef database update \
   Topics
   :::::Images:::
   DownloadStreamingAsync to process or serve an image as a stream, DownloadToAsync to save or copy it, and DownloadContentAsync when you need the entire image in memory.
+
+
+:::: Reset commit pushed with secrets
+git reset --soft origin/main
+git diff --cached -- src/CatalogueService.Api/appsettings.Development.json
+# Inspect the staged changes and confirm no secrets remain.
+git commit -m "Remove development secrets"
+git push origin main
