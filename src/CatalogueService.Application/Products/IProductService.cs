@@ -10,4 +10,6 @@ public interface IProductService
     Task<int> GetProductsCount(CancellationToken cancellationToken);
 
     Task<string?> DeleteImageAsync(string blobName, CancellationToken cancellationToken);
+
+    Task<bool> UpdateImageAsync(string fileId, Stream file, UpdateImageCommand command, CancellationToken cancellationToken);
 }

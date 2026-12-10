@@ -18,6 +18,36 @@ public class ProductImage
         createdAt = DateTime.UtcNow;
     }
 
+    public void UpdateImageContent(string blobName,
+    string? originalFileName,
+    string contentType,
+    long fileSize,
+    bool? isPrimary)
+    {
+        if (originalFileName is not null)
+        {
+            this.originalFileName = originalFileName;
+        }
+
+        if (ContentType is not null)
+        {
+            ContentType = contentType;
+        }
+
+        if (FileSize > 0)
+        {
+            FileSize = fileSize;
+        }
+        if (isPrimary is not null)
+        {
+            this.isPrimary = isPrimary.Value;
+        }
+        if (blobName is not null)
+        {
+            BlobName = blobName;
+        }
+    }
+
     public int id { get; set; }
     public Guid ProductId { get; private set; }
 
@@ -33,5 +63,5 @@ public class ProductImage
 
     public DateTime createdAt { get; private set; } = DateTime.UtcNow;
 
-    public Product Product {get;set;} = null!;
+    public Product Product { get; set; } = null!;
 }

@@ -143,16 +143,34 @@ public static class ProductEndpoints
      .Produces(StatusCodes.Status400BadRequest)
      .ProducesValidationProblem();
 
-    products.MapDelete("/{blobName}/delete-file", async Task<Results<Ok, NotFound>> (string blobName, IProductService productService, CancellationToken cancellationToken) =>
-    {
-        var result = await productService.DeleteImageAsync(blobName, cancellationToken);        
-        return result is not null ? TypedResults.Ok() : TypedResults.NotFound();
-    })
-    .WithName("DeleteImageFromProduct")
-    .WithDescription("Delete image from product")
-    .Produces(StatusCodes.Status200OK)
-    .Produces(StatusCodes.Status404NotFound);
+        products.MapDelete("/{blobName}/delete-file", async Task<Results<Ok, NotFound>> (string blobName, IProductService productService, CancellationToken cancellationToken) =>
+        {
+            var result = await productService.DeleteImageAsync(blobName, cancellationToken);
+            return result is not null ? TypedResults.Ok() : TypedResults.NotFound();
+        })
+        .WithName("DeleteImageFromProduct")
+        .WithDescription("Delete image from product")
+        .Produces(StatusCodes.Status200OK)
+        .Produces(StatusCodes.Status404NotFound);
 
+        products.MapPut("/{fileId}/update-file", async Task<Results<Ok, BadRequest, NotFound>> (string fileId, IFormFile file, IProductService productService, CancellationToken cancellationToken) =>
+        {
+            if (file is null || file.Length == 0)
+            {
+                TypedResults.BadRequest()
+    
+            };
+
+            var blobName = $"{Guid.NewGuid()}{Path.GetExtension(file.FileName)}";
+            var fileStream = file.OpenReadStream();
+            productService.UpdateImageAsync(fileId, fileStream, new UpdateImageCommand(
+                blobName,
+                file.FileName,
+                file.ContentType,
+                file.Length,
+                null
+            ), cancellationToken);
+        })
         return api;
     }
 

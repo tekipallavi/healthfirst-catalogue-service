@@ -79,6 +79,20 @@ public sealed class ProductService(IProductRepository productRepository, IBlobSt
 
         return blobDeleted ? blobName : null;
     }
+
+    public async Task<bool> UpdateImageAsync(string fileId, Stream file, UpdateImageCommand command, CancellationToken cancellationToken)
+    {
+       
+        var newBlobName = await blobStorage.UploadFileAsync(file, command.BlobName, command.ContentType, cancellationToken)
+
+
+        if(result is not null)
+        {
+            var deleted =  await blobStorage.DeleteFileAsync(command.BlobName, cancellationToken);
+            
+        };
+       return false;
+    }
     private static ProductDto ToDto(Product product) =>
         new(
             product.Id,

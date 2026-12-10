@@ -76,6 +76,25 @@ public sealed class ProductRepository(
         return true;
     }
 
+    public async Task<bool> UpdateFileDataAsync(string fileId, UpdateImageCommand command, CancellationToken cancellationToken = default)
+    {
+        int id =  int.Parse(fileId);
+        var productImage = await dbContext.ProductImages.FirstOrDefaultAsync(file => file.id == id);
+        if (productImage is null)
+        {
+            return false;
+        }
+        productImage.UpdateImageContent(
+            command.BlobName,
+            command.OriginalFileName,
+            command.ContentType ?? productImage.ContentType,
+            command.FileSize ?? productImage.FileSize,
+            command.IsPrimary ?? productImage.isPrimary
+        );       
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
     public async Task<int> GetProductsCountAsync() => 
         await dbContext.Products.CountAsync();
 }

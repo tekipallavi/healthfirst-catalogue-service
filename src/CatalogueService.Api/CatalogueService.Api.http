@@ -21,7 +21,7 @@ Content-Type: application/json
 }
 
 ### Get a product by ID
-GET {{CatalogueService.Api_HostAddress}}/api/products/{{createProduct.response.body.$.id}}
+GET {{CatalogueService.Api_HostAddress}}/api/products/0522b0da-afc6-4fed-a58a-001072a1e888
 Accept: application/json
 
 ### Add a sample image to the created product
@@ -35,6 +35,9 @@ Content-Type: application/pdf
 
 < ./sample.pdf
 ------CatalogueServiceImageBoundary--
+
+### Delete an image by blob name
+DELETE {{CatalogueService.Api_HostAddress}}/api/products/94d94987-edcd-4e60-96e0-558b8fc089f6.pdf/delete-file
 
 ### Product not found
 GET {{CatalogueService.Api_HostAddress}}/api/products/00000000-0000-0000-0000-000000000000
@@ -55,7 +58,9 @@ Content-Type: application/json
 Get {{CatalogueService.Api_HostAddress}}/api/products/products-count
 Accept: application/json
 
-@
+
+
+
 
 ### Seed products (Development only)
 # @name seedProducts
