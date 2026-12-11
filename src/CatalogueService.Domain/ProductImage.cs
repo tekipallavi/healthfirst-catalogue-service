@@ -34,7 +34,7 @@ public class ProductImage
             ContentType = contentType;
         }
 
-        if (FileSize > 0)
+        if (fileSize > 0)
         {
             FileSize = fileSize;
         }

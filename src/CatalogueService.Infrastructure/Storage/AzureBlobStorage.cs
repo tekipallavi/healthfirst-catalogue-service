@@ -23,12 +23,8 @@ public class AzureBlobStorage(
         };
         try
         {
+        
             await blob.UploadAsync(fileStream, options, cancellationToken);
-            logger.LogInformation(
-                "Uploaded blob {BlobName} to container {ContainerName} on {BlobHost}",
-                blob.Name,
-                containerClient.Name,
-                containerClient.Uri.Host);
             return blob.Name;
         }      
         catch (Exception exception)

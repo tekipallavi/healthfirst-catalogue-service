@@ -153,24 +153,38 @@ public static class ProductEndpoints
         .Produces(StatusCodes.Status200OK)
         .Produces(StatusCodes.Status404NotFound);
 
-        products.MapPut("/{fileId}/update-file", async Task<Results<Ok, BadRequest, NotFound>> (string fileId, IFormFile file, IProductService productService, CancellationToken cancellationToken) =>
+        products.MapPut("/{fileId}/{oldBlobName}/update-file", async Task<Results<Ok, BadRequest, NotFound>> (string fileId, string oldBlobName, IFormFile file, IProductService productService, ILoggerFactory loggerFactory, CancellationToken cancellationToken) =>
         {
+            var logger = loggerFactory.CreateLogger("CatalogueService.Api.Products");
+
             if (file is null || file.Length == 0)
             {
-                TypedResults.BadRequest()
-    
-            };
+                return TypedResults.BadRequest();
+            }
 
             var blobName = $"{Guid.NewGuid()}{Path.GetExtension(file.FileName)}";
             var fileStream = file.OpenReadStream();
-            productService.UpdateImageAsync(fileId, fileStream, new UpdateImageCommand(
+            
+            var response = await productService.UpdateImageAsync(fileId, oldBlobName, fileStream, new UpdateImageCommand(
                 blobName,
                 file.FileName,
                 file.ContentType,
                 file.Length,
                 null
             ), cancellationToken);
+
+            if(!response)
+            {
+                return TypedResults.NotFound();
+            }
+            return TypedResults.Ok();
         })
+        .WithName("UpdateImageFromProduct")
+        .WithDescription("Update image from product")
+        .Produces(StatusCodes.Status200OK)
+        .Produces(StatusCodes.Status400BadRequest)
+        .Produces(StatusCodes.Status404NotFound)
+        .DisableAntiforgery();
         return api;
     }
 

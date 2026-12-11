@@ -11,5 +11,7 @@ public interface IProductRepository
     Task AddImageAsync(ProductImage productImage, CancellationToken cancellationToken = default);
 
     Task<bool> DeleteProductFileAsync(string blobName, CancellationToken cancellationToken = default);
+
+    Task<bool> UpdateFileDataAsync(string fileId, UpdateImageCommand command, CancellationToken cancellationToken = default);
     Task<int> GetProductsCountAsync();
 }

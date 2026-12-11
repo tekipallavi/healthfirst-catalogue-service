@@ -11,5 +11,5 @@ public interface IProductService
 
     Task<string?> DeleteImageAsync(string blobName, CancellationToken cancellationToken);
 
-    Task<bool> UpdateImageAsync(string fileId, Stream file, UpdateImageCommand command, CancellationToken cancellationToken);
+    Task<bool> UpdateImageAsync(string fileId, string oldBlobName, Stream file, UpdateImageCommand command, CancellationToken cancellationToken);
 }

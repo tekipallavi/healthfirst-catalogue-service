@@ -39,6 +39,17 @@ Content-Type: application/pdf
 ### Delete an image by blob name
 DELETE {{CatalogueService.Api_HostAddress}}/api/products/94d94987-edcd-4e60-96e0-558b8fc089f6.pdf/delete-file
 
+### Update an image by file ID and old blob name
+PUT {{CatalogueService.Api_HostAddress}}/api/products/1/1fa05ee4-ebcd-4d42-bb3d-4135e58256ab.png/update-file
+Content-Type: multipart/form-data; boundary=----CatalogueServiceUpdateImageBoundary
+
+------CatalogueServiceUpdateImageBoundary
+Content-Disposition: form-data; name="file"; filename="sample.pdf"
+Content-Type: application/pdf
+
+< ./sample.pdf
+------CatalogueServiceUpdateImageBoundary--
+
 ### Product not found
 GET {{CatalogueService.Api_HostAddress}}/api/products/00000000-0000-0000-0000-000000000000
 Accept: application/json

@@ -88,7 +88,7 @@ public sealed class ProductRepository(
             command.BlobName,
             command.OriginalFileName,
             command.ContentType ?? productImage.ContentType,
-            command.FileSize ?? productImage.FileSize,
+            command.FileSize,
             command.IsPrimary ?? productImage.isPrimary
         );       
         await dbContext.SaveChangesAsync(cancellationToken);
