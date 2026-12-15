@@ -6,6 +6,8 @@ public interface IProductRepository
 {
     Task<Product?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Product>> GetAllAsync(string search, string sortBy, string sortOrder, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<Product>> GetAllProductsAsync();
     Task AddAsync(Product product, CancellationToken cancellationToken = default);
 
     Task AddImageAsync(ProductImage productImage, CancellationToken cancellationToken = default);

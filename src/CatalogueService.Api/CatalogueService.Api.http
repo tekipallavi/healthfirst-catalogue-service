@@ -8,6 +8,10 @@ Accept: application/json
 GET {{CatalogueService.Api_HostAddress}}/api/products?search=laptop&sortBy=price&sortOrder=desc
 Accept: application/json
 
+### Export products to Excel
+GET {{CatalogueService.Api_HostAddress}}/api/export/
+Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+
 ### Create a product
 # @name createProduct
 POST {{CatalogueService.Api_HostAddress}}/api/products
@@ -35,6 +39,10 @@ Content-Type: application/pdf
 
 < ./sample.pdf
 ------CatalogueServiceImageBoundary--
+
+### Download image by blob name
+GET {{CatalogueService.Api_HostAddress}}/api/products/1a0fd986-4292-43fa-892a-1ad2eaad6165.pdf/file
+Accept: application/pdf
 
 ### Delete an image by blob name
 DELETE {{CatalogueService.Api_HostAddress}}/api/products/94d94987-edcd-4e60-96e0-558b8fc089f6.pdf/delete-file

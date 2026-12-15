@@ -1,11 +1,12 @@
 using CatalogueService.Domain;
+using OfficeOpenXml;
 
 namespace CatalogueService.Application.Products;
 
 
 public sealed class ProductService(IProductRepository productRepository, IBlobStorage blobStorage) : IProductService
 {
-    
+
     public async Task<ProductDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var product = await productRepository.GetByIdAsync(id, cancellationToken);
@@ -14,7 +15,7 @@ public sealed class ProductService(IProductRepository productRepository, IBlobSt
 
     public async Task<IReadOnlyList<ProductDto>> GetAllAsync(string search, string sortBy, string sortOrder, CancellationToken cancellationToken = default)
     {
-        
+
         var products = await productRepository.GetAllAsync(search, sortBy, sortOrder, cancellationToken);
         return products.Select(ToDto).ToArray();
     }
@@ -69,12 +70,12 @@ public sealed class ProductService(IProductRepository productRepository, IBlobSt
     public async Task<string?> DeleteImageAsync(string blobName, CancellationToken cancellationToken)
 
     {
-        var  productImageDeleted = await productRepository.DeleteProductFileAsync(blobName, cancellationToken);
+        var productImageDeleted = await productRepository.DeleteProductFileAsync(blobName, cancellationToken);
         var blobDeleted = false;
-        if(productImageDeleted)
+        if (productImageDeleted)
         {
             blobDeleted = await blobStorage.DeleteFileAsync(blobName, cancellationToken);
- 
+
         }
 
         return blobDeleted ? blobName : null;
@@ -96,6 +97,39 @@ public sealed class ProductService(IProductRepository productRepository, IBlobSt
         return await productRepository.UpdateFileDataAsync(fileId, command, cancellationToken);
     }
 
+
+    public async Task<Stream> ExportProducts()
+    {
+        var products = await productRepository.GetAllProductsAsync();
+
+        var package = new ExcelPackage();
+        var sheet = package.Workbook.Worksheets.Add("ExportedProducts");
+        var headers = typeof(Product).GetProperties().Where(c => c.Name != "Images").Select(c => c.Name).ToArray();
+        var index = 1;
+        foreach (var h in headers)
+        {
+            sheet.Cells[1, index].Value = h;
+            index++;
+        }
+        var row = 2;
+        foreach (var product in products)
+        {
+            sheet.Cells[row, 1].Value = product.Id;
+            sheet.Cells[row, 2].Value = product.Name;
+            sheet.Cells[row, 3].Value = product.Description;
+            sheet.Cells[row, 4].Value = product.Price;
+            sheet.Cells[row, 5].Value = product.Quantity;
+            sheet.Cells[row, 6].Value = product.Status.ToString();
+            sheet.Cells[row, 7].Value = product.CreatedAt;
+
+            row++;
+        }
+        var exportStream = new MemoryStream();
+        await package.SaveAsAsync(exportStream);
+        exportStream.Position = 0;
+
+        return exportStream;
+    }
     private static ProductDto ToDto(Product product) =>
         new(
             product.Id,

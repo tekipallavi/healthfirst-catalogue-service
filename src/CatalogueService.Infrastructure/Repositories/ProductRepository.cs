@@ -38,6 +38,11 @@ public sealed class ProductRepository(
         return await query.ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Product>> GetAllProductsAsync()
+    {
+        return await dbContext.Products.AsNoTracking().ToListAsync();
+    }
+
     public async Task AddAsync(Product product, CancellationToken cancellationToken = default)
     {
         await dbContext.Products.AddAsync(product, cancellationToken);

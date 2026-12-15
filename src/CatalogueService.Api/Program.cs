@@ -12,6 +12,19 @@ builder.Services.AddProblemDetails();
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
+if (builder.Environment.IsDevelopment())
+{
+    var frontendOrigin = builder.Configuration["Cors:FrontendOrigin"]
+        ?? throw new InvalidOperationException(
+            "CORS frontend origin is missing. Configure Cors:FrontendOrigin for development.");
+
+    builder.Services.AddCors(options =>
+        options.AddPolicy("ReactFrontend", policy =>
+            policy.WithOrigins(frontendOrigin)
+                .AllowAnyHeader()
+                .AllowAnyMethod()));
+}
+
 builder.Services.AddScoped<IProductService, ProductService>();
 var connectionString = builder.Configuration.GetConnectionString("Catalogue")
     ?? throw new InvalidOperationException(
@@ -60,14 +73,20 @@ app.UseStatusCodePages();
 
 if (app.Environment.IsDevelopment())
 {
+    app.UseCors("ReactFrontend");
     app.MapOpenApi();
 }
 
-app.UseHttpsRedirection();
+if (!app.Environment.IsDevelopment())
+{
+
+    app.UseHttpsRedirection();
+}
 
 //register routes
 var api = app.MapGroup("/api");
 api.MapProducts();
+api.MapExport();
 if (app.Environment.IsDevelopment())
 {
     api.SeedProductDetails();

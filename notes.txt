@@ -1,5 +1,5 @@
 :::run and watch
-dotnet watch run --project src/CatalogueService.Api --launch-profile https
+dotnet run watch --project src/CatalogueService.Api --launch-profile https
 
 :::create migration
 dotnet ef migrations add MakeProductQuantityRequired \
@@ -11,6 +11,8 @@ dotnet ef database update \
   --project src/CatalogueService.Infrastructure \
   --startup-project src/CatalogueService.Api
 
+::::add package 
+dotnet add src/CatalogueService.Api/CatalogueService.Api.csproj package EPPlus --version 8.7.3
 
 
 
