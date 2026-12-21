@@ -102,4 +102,12 @@ public sealed class ProductRepository(
 
     public async Task<int> GetProductsCountAsync() => 
         await dbContext.Products.CountAsync();
+
+    public async Task AddExportRequestAsync(
+        ExportRequestEntry exportRequest,
+        CancellationToken cancellationToken = default)
+    {
+        await dbContext.ExportRequests.AddAsync(exportRequest, cancellationToken);
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
 }

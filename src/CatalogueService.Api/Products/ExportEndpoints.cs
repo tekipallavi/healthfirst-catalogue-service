@@ -21,6 +21,23 @@ public static class ExportEndpoints
         .WithDescription("Exports all products to an Excel file.")
         .Produces(StatusCodes.Status200OK)
         .Produces(StatusCodes.Status500InternalServerError);
+
+        exportGroup.MapPost("/export-offline", async Task<Ok<ExportRequestResponse>> (
+            ExportRequest request,
+            IProductService productService,
+            CancellationToken cancellationToken) =>
+        {
+            var exportId = await productService.ExportProductsOffline(
+                new CreateExportRequestCommand(request.ExportType, request.SearchTerm),
+                cancellationToken);
+            return TypedResults.Ok(new ExportRequestResponse(exportId));
+        })
+        .WithName("ExportProductsOffline")
+        .WithSummary("Queue a product export request")
+        .WithDescription("Saves an offline product export request and returns its UUID.")
+        .Produces<ExportRequestResponse>(StatusCodes.Status200OK)
+        .ProducesValidationProblem();
+
         return app;
     }
 }

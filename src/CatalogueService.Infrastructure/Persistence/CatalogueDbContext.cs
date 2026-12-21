@@ -10,6 +10,8 @@ public sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> opti
 
     public DbSet<ProductImage> ProductImages => Set<ProductImage>();
 
+    public DbSet<ExportRequestEntry> ExportRequests => Set<ExportRequestEntry>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         var product = modelBuilder.Entity<Product>();
@@ -33,6 +35,18 @@ public sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> opti
         productImage.Property(x => x.isPrimary).IsRequired();
         productImage.Property(x => x.createdAt).IsRequired();
         productImage.HasOne(x => x.Product).WithMany(x => x.Images).HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
-        
+
+        var exportRequest = modelBuilder.Entity<ExportRequestEntry>();
+        exportRequest.ToTable("ExportRequestTable");
+        exportRequest.HasKey(x => x.ExportId);
+        exportRequest.Property(x => x.ExportType).IsRequired();
+        exportRequest.Property(x => x.RequestedTime).IsRequired();
+        exportRequest.Property(x => x.SearchTerm);
+        exportRequest.Property(x => x.ExportStatus)
+            .HasConversion(
+                status => status.ToString().ToLowerInvariant(),
+                status => Enum.Parse<ExportStatus>(status, ignoreCase: true))
+            .HasMaxLength(20)
+            .IsRequired();
     }
 }

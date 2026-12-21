@@ -14,4 +14,6 @@ public interface IProductService
     Task<bool> UpdateImageAsync(string fileId, string oldBlobName, Stream file, UpdateImageCommand command, CancellationToken cancellationToken);
 
     Task<Stream> ExportProducts();
+
+    Task<Guid> ExportProductsOffline(CreateExportRequestCommand command, CancellationToken cancellationToken = default);
 }

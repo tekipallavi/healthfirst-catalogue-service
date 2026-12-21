@@ -14,7 +14,8 @@ dotnet ef database update \
 ::::add package 
 dotnet add src/CatalogueService.Api/CatalogueService.Api.csproj package EPPlus --version 8.7.3
 
-
+:::: EF tool
+dotnet tool install --global dotnet-ef --version 10.0.14
 
 
   Topics

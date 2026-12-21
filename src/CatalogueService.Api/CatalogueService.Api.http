@@ -12,6 +12,15 @@ Accept: application/json
 GET {{CatalogueService.Api_HostAddress}}/api/export/
 Accept: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
 
+### Start an offline product export
+POST {{CatalogueService.Api_HostAddress}}/api/export/export-offline
+Content-Type: application/json
+
+{
+  "exportType": "products",
+  "searchTerm": "laptop"
+}
+
 ### Create a product
 # @name createProduct
 POST {{CatalogueService.Api_HostAddress}}/api/products

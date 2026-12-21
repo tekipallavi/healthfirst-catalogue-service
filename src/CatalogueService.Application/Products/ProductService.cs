@@ -130,6 +130,16 @@ public sealed class ProductService(IProductRepository productRepository, IBlobSt
 
         return exportStream;
     }
+
+    public async Task<Guid> ExportProductsOffline(
+        CreateExportRequestCommand command,
+        CancellationToken cancellationToken = default)
+    {
+        var exportRequest = new ExportRequestEntry(command.ExportType, command.SearchTerm);
+        await productRepository.AddExportRequestAsync(exportRequest, cancellationToken);
+        return exportRequest.ExportId;
+    }
+
     private static ProductDto ToDto(Product product) =>
         new(
             product.Id,

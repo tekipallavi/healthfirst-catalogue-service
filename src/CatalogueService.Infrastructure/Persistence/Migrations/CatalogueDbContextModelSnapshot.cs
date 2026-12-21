@@ -22,6 +22,32 @@ namespace CatalogueService.Infrastructure.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("CatalogueService.Domain.ExportRequestEntry", b =>
+                {
+                    b.Property<Guid>("ExportId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ExportStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("ExportType")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTimeOffset>("RequestedTime")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("SearchTerm")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("ExportId");
+
+                    b.ToTable("ExportRequestTable", (string)null);
+                });
+
             modelBuilder.Entity("CatalogueService.Domain.Product", b =>
                 {
                     b.Property<Guid>("Id")

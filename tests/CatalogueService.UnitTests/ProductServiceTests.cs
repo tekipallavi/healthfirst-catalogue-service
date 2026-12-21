@@ -58,11 +58,33 @@ public sealed class ProductServiceTests
         Assert.Contains(cleanupException, exception.InnerExceptions);
     }
 
+    [Fact]
+    public async Task ExportProductsOfflineAsync_SavesRequestAndReturnsItsId()
+    {
+        var repository = new StubProductRepository();
+        var service = new ProductService(repository, new StubBlobStorage());
+
+        var exportId = await service.ExportProductsOffline(
+            new CreateExportRequestCommand("products", "laptop"));
+
+        Assert.NotEqual(Guid.Empty, exportId);
+        Assert.Equal(exportId, repository.SavedExportRequest?.ExportId);
+        Assert.Equal("products", repository.SavedExportRequest?.ExportType);
+        Assert.Equal("laptop", repository.SavedExportRequest?.SearchTerm);
+        Assert.Equal(ExportStatus.Requested, repository.SavedExportRequest?.ExportStatus);
+        Assert.InRange(
+            repository.SavedExportRequest!.RequestedTime,
+            DateTimeOffset.UtcNow.AddMinutes(-1),
+            DateTimeOffset.UtcNow.AddMinutes(1));
+    }
+
     private static CreateImageCommand CreateCommand() =>
         new(Guid.NewGuid(), "image.png", "original.png", "image/png", 1, false);
 
     private sealed class StubProductRepository(Exception? addImageException = null, Product? product = null) : IProductRepository
     {
+        public ExportRequestEntry? SavedExportRequest { get; private set; }
+
         public Task<Product?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
             Task.FromResult(product);
 
@@ -92,6 +114,14 @@ public sealed class ProductServiceTests
             Task.FromResult(true);
 
         public Task<int> GetProductsCountAsync() => Task.FromResult(0);
+
+        public Task AddExportRequestAsync(
+            ExportRequestEntry exportRequest,
+            CancellationToken cancellationToken = default)
+        {
+            SavedExportRequest = exportRequest;
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class StubBlobStorage : IBlobStorage

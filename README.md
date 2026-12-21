@@ -24,6 +24,7 @@ ASPNETCORE_ENVIRONMENT=Development dotnet ef database update \
   --startup-project src/CatalogueService.Api
 ```
 
-The migration creates the `Products` table. Run the API with the Development
-environment after setting the secret. The API does not create or update the
-database automatically at startup.
+The checked-in migrations create the `Products`, `ProductImages`, and
+`ExportRequestTable` tables. Run the API with the Development environment after
+setting the secret. The API does not create or update the database automatically
+at startup.
