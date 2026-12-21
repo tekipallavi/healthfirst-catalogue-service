@@ -73,6 +73,9 @@ public sealed class ProductServiceTests
             CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<Product>>([]);
 
+        public Task<IReadOnlyList<Product>> GetAllProductsAsync() =>
+            Task.FromResult<IReadOnlyList<Product>>([]);
+
         public Task AddAsync(Product product, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
 
@@ -81,6 +84,12 @@ public sealed class ProductServiceTests
 
         public Task<bool> DeleteProductFileAsync(string blobName, CancellationToken cancellationToken = default) =>
             Task.FromResult(false);
+
+        public Task<bool> UpdateFileDataAsync(
+            string fileId,
+            UpdateImageCommand command,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(true);
 
         public Task<int> GetProductsCountAsync() => Task.FromResult(0);
     }
