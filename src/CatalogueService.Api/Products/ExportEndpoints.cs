@@ -38,6 +38,15 @@ public static class ExportEndpoints
         .Produces<ExportRequestResponse>(StatusCodes.Status200OK)
         .ProducesValidationProblem();
 
+        exportGroup.MapPost("/save-export-file", async Task<Ok> (IProductService productService) =>
+        {
+            
+        })
+        .WithName("SaveExportFile")
+        .WithSummary("Export and Save the exported file")
+        .WithDescription("Saves the exported file to the Blob Storage.");
+
         return app;
     }
+    
 }

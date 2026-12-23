@@ -33,6 +33,10 @@ namespace CatalogueService.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<string>("BlobName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("ExportType")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");

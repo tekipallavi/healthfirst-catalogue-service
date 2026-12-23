@@ -13,6 +13,7 @@ public sealed class ExportRequestEntry
         RequestedTime = DateTimeOffset.UtcNow;
         SearchTerm = searchTerm;
         ExportStatus = ExportStatus.Requested;
+        BlobName = "";
     }
 
     public Guid ExportId { get; private set; }
@@ -20,4 +21,5 @@ public sealed class ExportRequestEntry
     public DateTimeOffset RequestedTime { get; private set; }
     public string? SearchTerm { get; private set; }
     public ExportStatus ExportStatus { get; private set; }
+    public string BlobName { get; private set;}
 }
