@@ -30,6 +30,7 @@ public static class ExportEndpoints
             var exportId = await productService.ExportProductsOffline(
                 new CreateExportRequestCommand(request.ExportType, request.SearchTerm),
                 cancellationToken);
+            
             return TypedResults.Ok(new ExportRequestResponse(exportId));
         })
         .WithName("ExportProductsOffline")
@@ -38,13 +39,19 @@ public static class ExportEndpoints
         .Produces<ExportRequestResponse>(StatusCodes.Status200OK)
         .ProducesValidationProblem();
 
-        exportGroup.MapPost("/save-export-file", async Task<Ok> (IProductService productService) =>
+        exportGroup.MapPost("/{exportId:guid}/save-export-file", async Task<Results<Ok, NotFound>> (
+            Guid exportId,
+            IProductService productService,
+            CancellationToken cancellationToken) =>
         {
-            
+            var saved = await productService.SaveExportFileAsync(exportId, cancellationToken);
+            return saved ? TypedResults.Ok() : TypedResults.NotFound();
         })
         .WithName("SaveExportFile")
         .WithSummary("Export and Save the exported file")
-        .WithDescription("Saves the exported file to the Blob Storage.");
+        .WithDescription("Saves the exported file to the Blob Storage.")
+        .Produces(StatusCodes.Status200OK)
+        .Produces(StatusCodes.Status404NotFound);
 
         return app;
     }

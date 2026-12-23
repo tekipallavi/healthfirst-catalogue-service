@@ -110,4 +110,19 @@ public sealed class ProductRepository(
         await dbContext.ExportRequests.AddAsync(exportRequest, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
     }
+
+    public Task<ExportRequestEntry?> GetExportRequestAsync(
+        Guid exportId,
+        CancellationToken cancellationToken = default) =>
+        dbContext.ExportRequests.FirstOrDefaultAsync(
+            request => request.ExportId == exportId,
+            cancellationToken);
+
+    public async Task UpdateExportRequestAsync(
+        ExportRequestEntry exportRequest,
+        CancellationToken cancellationToken = default)
+    {
+        dbContext.ExportRequests.Update(exportRequest);
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
 }

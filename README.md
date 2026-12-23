@@ -4,10 +4,8 @@ Catalogue API for creating products and returning the product list.
 
 ## Azure SQL setup
 
-The API reads its database connection string from `ConnectionStrings:Catalogue`.
-The value in `src/CatalogueService.Api/appsettings.Development.json` is only a
-placeholder. Replace it locally with a .NET user secret rather than committing
-real credentials:
+Keep real connection strings out of checked-in configuration. For local
+development, initialize .NET user-secrets once and set the database connection:
 
 ```sh
 dotnet user-secrets init --project src/CatalogueService.Api
@@ -28,3 +26,23 @@ The checked-in migrations create the `Products`, `ProductImages`, and
 `ExportRequestTable` tables. Run the API with the Development environment after
 setting the secret. The API does not create or update the database automatically
 at startup.
+
+## Azure Service Bus setup
+
+The offline export endpoint sends an `ExportRequested` message and waits for
+Service Bus to acknowledge it before saving the export request to SQL. These are
+separate operations: if SQL saving fails after a successful send, the message
+will remain in the queue and needs manual cleanup. A queue consumer must retry
+messages whose export request is not yet visible in SQL.
+
+Configure a Service Bus SAS connection string from a policy with **Send**
+permission and the name of the existing queue. Do not commit the connection
+string. For local development, set these user-secrets:
+
+```sh
+dotnet user-secrets set "ConnectionStrings:ServiceBus" "<Service Bus SAS connection string>" --project src/CatalogueService.Api
+dotnet user-secrets set "ServiceBus:QueueName" "<existing queue name>" --project src/CatalogueService.Api
+```
+
+In Azure, set `ConnectionStrings__ServiceBus` and `ServiceBus__QueueName` as
+application settings. The API requires both settings at startup.

@@ -35,7 +35,18 @@ var blobStorageConnectionString = builder.Configuration.GetConnectionString("Blo
 var productContainerName = builder.Configuration.GetConnectionString("ProductContainerName")
     ?? throw new InvalidOperationException(
         "Product container name is missing. Configure it before starting the API.");
-builder.Services.AddInfrastructure(connectionString, blobStorageConnectionString, productContainerName);
+var serviceBusConnectionString = builder.Configuration.GetConnectionString("ServiceBus")
+    ?? throw new InvalidOperationException(
+        "Connection string 'ServiceBus' is missing. Configure it before starting the API.");
+var serviceBusQueueName = builder.Configuration["ExportQueueName"]
+    ?? throw new InvalidOperationException(
+        "Service Bus queue name is missing. Configure ServiceBus:QueueName before starting the API.");
+builder.Services.AddInfrastructure(
+    connectionString,
+    blobStorageConnectionString,
+    productContainerName,
+    serviceBusConnectionString,
+    serviceBusQueueName);
 builder.Services.AddHealthChecks().AddDbContextCheck<CatalogueDbContext>();
 
 var app = builder.Build();

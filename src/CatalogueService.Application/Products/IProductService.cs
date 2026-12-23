@@ -16,4 +16,6 @@ public interface IProductService
     Task<Stream> ExportProducts();
 
     Task<Guid> ExportProductsOffline(CreateExportRequestCommand command, CancellationToken cancellationToken = default);
+
+    Task<bool> SaveExportFileAsync(Guid exportId, CancellationToken cancellationToken = default);
 }

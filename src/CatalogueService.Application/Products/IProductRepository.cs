@@ -17,4 +17,6 @@ public interface IProductRepository
     Task<bool> UpdateFileDataAsync(string fileId, UpdateImageCommand command, CancellationToken cancellationToken = default);
     Task<int> GetProductsCountAsync();
     Task AddExportRequestAsync(ExportRequestEntry exportRequest, CancellationToken cancellationToken = default);
+    Task<ExportRequestEntry?> GetExportRequestAsync(Guid exportId, CancellationToken cancellationToken = default);
+    Task UpdateExportRequestAsync(ExportRequestEntry exportRequest, CancellationToken cancellationToken = default);
 }

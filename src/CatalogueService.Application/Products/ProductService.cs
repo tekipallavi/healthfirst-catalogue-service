@@ -4,7 +4,10 @@ using OfficeOpenXml;
 namespace CatalogueService.Application.Products;
 
 
-public sealed class ProductService(IProductRepository productRepository, IBlobStorage blobStorage) : IProductService
+public sealed class ProductService(
+    IProductRepository productRepository,
+    IBlobStorage blobStorage,
+    IExportQueuePublisher exportQueuePublisher) : IProductService
 {
 
     public async Task<ProductDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
@@ -136,9 +139,58 @@ public sealed class ProductService(IProductRepository productRepository, IBlobSt
         CancellationToken cancellationToken = default)
     {
         var exportRequest = new ExportRequestEntry(command.ExportType, command.SearchTerm);
+        await exportQueuePublisher.PublishExportRequestedAsync(
+            new ExportRequestedMessage(
+                exportRequest.ExportId,
+                exportRequest.ExportType,
+                exportRequest.SearchTerm),
+            cancellationToken);
         await productRepository.AddExportRequestAsync(exportRequest, cancellationToken);
         return exportRequest.ExportId;
     }
+
+    public async Task<bool> SaveExportFileAsync(
+        Guid exportId,
+        CancellationToken cancellationToken = default)
+    {
+        var exportRequest = await productRepository.GetExportRequestAsync(exportId, cancellationToken);
+        if (exportRequest is null)
+        {
+            return false;
+        }
+
+        await using var exportStream = await ExportProducts();
+        var blobName = await blobStorage.UploadFileAsync(
+            exportStream,
+            $"export_{exportId:N}.xlsx",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            cancellationToken);
+
+        try
+        {
+            exportRequest.MarkExported(blobName);
+            await productRepository.UpdateExportRequestAsync(exportRequest, cancellationToken);
+        }
+        catch (Exception metadataException)
+        {
+            try
+            {
+                await blobStorage.DeleteFileAsync(blobName, CancellationToken.None);
+            }
+            catch (Exception cleanupException)
+            {
+                throw new AggregateException(
+                    $"Saving export metadata failed and uploaded blob '{blobName}' could not be removed.",
+                    metadataException,
+                    cleanupException);
+            }
+
+            throw;
+        }
+
+        return true;
+    }
+
 
     private static ProductDto ToDto(Product product) =>
         new(

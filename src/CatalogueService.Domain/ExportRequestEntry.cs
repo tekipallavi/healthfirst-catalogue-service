@@ -12,7 +12,7 @@ public sealed class ExportRequestEntry
         ExportType = exportType;
         RequestedTime = DateTimeOffset.UtcNow;
         SearchTerm = searchTerm;
-        ExportStatus = ExportStatus.Requested;
+        ExportStatus = ExportStatus.Queued;
         BlobName = "";
     }
 
@@ -22,4 +22,11 @@ public sealed class ExportRequestEntry
     public string? SearchTerm { get; private set; }
     public ExportStatus ExportStatus { get; private set; }
     public string BlobName { get; private set;}
+
+    public void MarkExported(string blobName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(blobName);
+        BlobName = blobName;
+        ExportStatus = ExportStatus.Exported;
+    }
 }

@@ -16,7 +16,10 @@ public sealed class ProductServiceTests
             "image/png",
             123,
             true));
-        var service = new ProductService(new StubProductRepository(product: product), new StubBlobStorage());
+        var service = new ProductService(
+            new StubProductRepository(product: product),
+            new StubBlobStorage(),
+            new StubExportQueuePublisher());
 
         var result = await service.GetByIdAsync(product.Id);
 
@@ -34,7 +37,10 @@ public sealed class ProductServiceTests
     {
         var persistenceException = new InvalidOperationException("Database save failed.");
         var blobStorage = new StubBlobStorage();
-        var service = new ProductService(new StubProductRepository(persistenceException), blobStorage);
+        var service = new ProductService(
+            new StubProductRepository(persistenceException),
+            blobStorage,
+            new StubExportQueuePublisher());
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
             () => service.AddImageAsync(Stream.Null, CreateCommand()));
@@ -49,7 +55,10 @@ public sealed class ProductServiceTests
         var persistenceException = new InvalidOperationException("Database save failed.");
         var cleanupException = new IOException("Blob deletion failed.");
         var blobStorage = new StubBlobStorage { DeleteException = cleanupException };
-        var service = new ProductService(new StubProductRepository(persistenceException), blobStorage);
+        var service = new ProductService(
+            new StubProductRepository(persistenceException),
+            blobStorage,
+            new StubExportQueuePublisher());
 
         var exception = await Assert.ThrowsAsync<AggregateException>(
             () => service.AddImageAsync(Stream.Null, CreateCommand()));
@@ -61,13 +70,19 @@ public sealed class ProductServiceTests
     [Fact]
     public async Task ExportProductsOfflineAsync_SavesRequestAndReturnsItsId()
     {
-        var repository = new StubProductRepository();
-        var service = new ProductService(repository, new StubBlobStorage());
+        var operationOrder = new List<string>();
+        var repository = new StubProductRepository(operationOrder: operationOrder);
+        var publisher = new StubExportQueuePublisher(operationOrder);
+        var service = new ProductService(repository, new StubBlobStorage(), publisher);
 
         var exportId = await service.ExportProductsOffline(
             new CreateExportRequestCommand("products", "laptop"));
 
         Assert.NotEqual(Guid.Empty, exportId);
+        Assert.Equal(new[] { "publish", "save" }, operationOrder);
+        Assert.Equal(
+            new ExportRequestedMessage(exportId, "products", "laptop"),
+            publisher.PublishedMessage);
         Assert.Equal(exportId, repository.SavedExportRequest?.ExportId);
         Assert.Equal("products", repository.SavedExportRequest?.ExportType);
         Assert.Equal("laptop", repository.SavedExportRequest?.SearchTerm);
@@ -78,10 +93,85 @@ public sealed class ProductServiceTests
             DateTimeOffset.UtcNow.AddMinutes(1));
     }
 
+    [Fact]
+    public async Task ExportProductsOfflineAsync_WhenQueuePublishFails_DoesNotSaveRequest()
+    {
+        var publishException = new InvalidOperationException("Queue send failed.");
+        var operationOrder = new List<string>();
+        var repository = new StubProductRepository(operationOrder: operationOrder);
+        var publisher = new StubExportQueuePublisher(operationOrder, publishException);
+        var service = new ProductService(repository, new StubBlobStorage(), publisher);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.ExportProductsOffline(new CreateExportRequestCommand("products", null)));
+
+        Assert.Same(publishException, exception);
+        Assert.Null(repository.SavedExportRequest);
+        Assert.Equal(new[] { "publish" }, operationOrder);
+    }
+
+    [Fact]
+    public async Task ExportProductsOfflineAsync_WhenSavingFails_PropagatesFailureAfterPublishing()
+    {
+        var saveException = new InvalidOperationException("Database save failed.");
+        var operationOrder = new List<string>();
+        var repository = new StubProductRepository(
+            addExportRequestException: saveException,
+            operationOrder: operationOrder);
+        var publisher = new StubExportQueuePublisher(operationOrder);
+        var service = new ProductService(repository, new StubBlobStorage(), publisher);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.ExportProductsOffline(new CreateExportRequestCommand("products", null)));
+
+        Assert.Same(saveException, exception);
+        Assert.NotNull(publisher.PublishedMessage);
+        Assert.Equal(new[] { "publish", "save" }, operationOrder);
+    }
+
+    [Fact]
+    public async Task SaveExportFileAsync_UploadsExportAndUpdatesRequest()
+    {
+        var repository = new StubProductRepository();
+        var request = new ExportRequestEntry("products", null);
+        await repository.AddExportRequestAsync(request);
+        var blobStorage = new StubBlobStorage();
+        var service = new ProductService(repository, blobStorage, new StubExportQueuePublisher());
+
+        var saved = await service.SaveExportFileAsync(request.ExportId);
+
+        Assert.True(saved);
+        Assert.Equal($"export_{request.ExportId:N}.xlsx", blobStorage.UploadedBlobName);
+        Assert.Equal(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            blobStorage.UploadedContentType);
+        Assert.Equal(blobStorage.UploadedBlobName, request.BlobName);
+        Assert.Equal(ExportStatus.Exported, request.ExportStatus);
+    }
+
+    [Fact]
+    public async Task SaveExportFileAsync_WhenRequestDoesNotExist_ReturnsFalse()
+    {
+        var blobStorage = new StubBlobStorage();
+        var service = new ProductService(
+            new StubProductRepository(),
+            blobStorage,
+            new StubExportQueuePublisher());
+
+        var saved = await service.SaveExportFileAsync(Guid.NewGuid());
+
+        Assert.False(saved);
+        Assert.Null(blobStorage.UploadedBlobName);
+    }
+
     private static CreateImageCommand CreateCommand() =>
         new(Guid.NewGuid(), "image.png", "original.png", "image/png", 1, false);
 
-    private sealed class StubProductRepository(Exception? addImageException = null, Product? product = null) : IProductRepository
+    private sealed class StubProductRepository(
+        Exception? addImageException = null,
+        Product? product = null,
+        Exception? addExportRequestException = null,
+        List<string>? operationOrder = null) : IProductRepository
     {
         public ExportRequestEntry? SavedExportRequest { get; private set; }
 
@@ -119,8 +209,46 @@ public sealed class ProductServiceTests
             ExportRequestEntry exportRequest,
             CancellationToken cancellationToken = default)
         {
+            operationOrder?.Add("save");
+            if (addExportRequestException is not null)
+            {
+                return Task.FromException(addExportRequestException);
+            }
+
             SavedExportRequest = exportRequest;
             return Task.CompletedTask;
+        }
+
+        public Task<ExportRequestEntry?> GetExportRequestAsync(
+            Guid exportId,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(
+                SavedExportRequest?.ExportId == exportId ? SavedExportRequest : null);
+
+        public Task UpdateExportRequestAsync(
+            ExportRequestEntry exportRequest,
+            CancellationToken cancellationToken = default)
+        {
+            SavedExportRequest = exportRequest;
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class StubExportQueuePublisher(
+        List<string>? operationOrder = null,
+        Exception? publishException = null) : IExportQueuePublisher
+    {
+        public ExportRequestedMessage? PublishedMessage { get; private set; }
+
+        public Task PublishExportRequestedAsync(
+            ExportRequestedMessage message,
+            CancellationToken cancellationToken = default)
+        {
+            operationOrder?.Add("publish");
+            PublishedMessage = message;
+            return publishException is null
+                ? Task.CompletedTask
+                : Task.FromException(publishException);
         }
     }
 
@@ -128,13 +256,19 @@ public sealed class ProductServiceTests
     {
         public string? DeletedBlobName { get; private set; }
         public Exception? DeleteException { get; init; }
+        public string? UploadedBlobName { get; private set; }
+        public string? UploadedContentType { get; private set; }
 
         public Task<string> UploadFileAsync(
             Stream fileStream,
             string blobName,
             string contentType,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(blobName);
+            CancellationToken cancellationToken = default)
+        {
+            UploadedBlobName = blobName;
+            UploadedContentType = contentType;
+            return Task.FromResult(blobName);
+        }
 
         public Task<FileDto> DownloadFileAsync(string fileName, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
