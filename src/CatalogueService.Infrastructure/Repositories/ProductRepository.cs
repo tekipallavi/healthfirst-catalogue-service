@@ -136,9 +136,7 @@ public sealed class ProductRepository(
         var updatedCount = await dbContext.ExportRequests
             .Where(request =>
                 request.ExportId == exportId &&
-                (request.ExportStatus == ExportStatus.Requested ||
-                 request.ExportStatus == ExportStatus.Queued ||
-                 request.ExportStatus == ExportStatus.Exported ||
+                (request.ExportStatus == ExportStatus.Queued ||
                  request.ExportStatus == ExportStatus.Error))
             .ExecuteUpdateAsync(
                 setters => setters
