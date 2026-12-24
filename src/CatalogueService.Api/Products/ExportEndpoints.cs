@@ -8,9 +8,11 @@ public static class ExportEndpoints
     {
         var exportGroup = app.MapGroup("/export");
 
-        exportGroup.MapGet("/", async Task<FileStreamHttpResult> (IProductService productService) =>
+        exportGroup.MapGet("/", async Task<FileStreamHttpResult> (
+            IProductService productService,
+            CancellationToken cancellationToken) =>
         {
-            var stream = await productService.ExportProducts();
+            var stream = await productService.ExportProducts(cancellationToken);
             return TypedResults.File(
                 stream,
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -39,21 +41,43 @@ public static class ExportEndpoints
         .Produces<ExportRequestResponse>(StatusCodes.Status200OK)
         .ProducesValidationProblem();
 
-        exportGroup.MapPost("/{exportId:guid}/save-export-file", async Task<Results<Ok, NotFound>> (
+        exportGroup.MapPost("/{exportId:guid}/save-export-file", async Task<Results<Accepted<ExportRequestStatusResponse>, NotFound>> (
             Guid exportId,
             IProductService productService,
             CancellationToken cancellationToken) =>
         {
-            var saved = await productService.SaveExportFileAsync(exportId, cancellationToken);
-            return saved ? TypedResults.Ok() : TypedResults.NotFound();
+            var exportStatus = await productService.RequestExportProcessingAsync(exportId, cancellationToken);
+            return exportStatus is null
+                ? TypedResults.NotFound()
+                : TypedResults.Accepted(
+                    $"/api/export/{exportId}",
+                    ToResponse(exportStatus));
         })
         .WithName("SaveExportFile")
-        .WithSummary("Export and Save the exported file")
-        .WithDescription("Saves the exported file to the Blob Storage.")
-        .Produces(StatusCodes.Status200OK)
+        .WithSummary("Queue export file creation")
+        .WithDescription("Marks an existing export request for background processing and returns immediately.")
+        .Produces<ExportRequestStatusResponse>(StatusCodes.Status202Accepted)
+        .Produces(StatusCodes.Status404NotFound);
+
+        exportGroup.MapGet("/{exportId:guid}", async Task<Results<Ok<ExportRequestStatusResponse>, NotFound>> (
+            Guid exportId,
+            IProductService productService,
+            CancellationToken cancellationToken) =>
+        {
+            var exportStatus = await productService.GetExportStatusAsync(exportId, cancellationToken);
+            return exportStatus is null
+                ? TypedResults.NotFound()
+                : TypedResults.Ok(ToResponse(exportStatus));
+        })
+        .WithName("GetExportStatus")
+        .WithSummary("Get export status")
+        .WithDescription("Returns the latest status of an export request.")
+        .Produces<ExportRequestStatusResponse>(StatusCodes.Status200OK)
         .Produces(StatusCodes.Status404NotFound);
 
         return app;
     }
-    
+
+    private static ExportRequestStatusResponse ToResponse(ExportRequestStatusDto status) =>
+        new(status.ExportId, status.Status, status.BlobName);
 }

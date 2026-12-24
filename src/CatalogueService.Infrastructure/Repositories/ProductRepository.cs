@@ -38,9 +38,12 @@ public sealed class ProductRepository(
         return await query.ToListAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyList<Product>> GetAllProductsAsync()
+    public async Task<IReadOnlyList<Product>> GetAllProductsAsync(
+        CancellationToken cancellationToken = default)
     {
-        return await dbContext.Products.AsNoTracking().ToListAsync();
+        return await dbContext.Products
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
     }
 
     public async Task AddAsync(Product product, CancellationToken cancellationToken = default)
@@ -125,4 +128,126 @@ public sealed class ProductRepository(
         dbContext.ExportRequests.Update(exportRequest);
         await dbContext.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task<ExportStatus?> RequestExportProcessingAsync(
+        Guid exportId,
+        CancellationToken cancellationToken = default)
+    {
+        var updatedCount = await dbContext.ExportRequests
+            .Where(request =>
+                request.ExportId == exportId &&
+                (request.ExportStatus == ExportStatus.Requested ||
+                 request.ExportStatus == ExportStatus.Queued ||
+                 request.ExportStatus == ExportStatus.Exported ||
+                 request.ExportStatus == ExportStatus.Error))
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(request => request.ExportStatus, ExportStatus.Processing)
+                    .SetProperty(request => request.BlobName, string.Empty)
+                    .SetProperty(request => request.ExportInitiatedAt, (DateTimeOffset?)null)
+                    .SetProperty(request => request.ExportClaimToken, (Guid?)null),
+                cancellationToken);
+
+        if (updatedCount > 0)
+        {
+            return ExportStatus.Processing;
+        }
+
+        return await dbContext.ExportRequests
+            .AsNoTracking()
+            .Where(request => request.ExportId == exportId)
+            .Select(request => (ExportStatus?)request.ExportStatus)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ExportClaim>> ClaimProcessingExportsAsync(
+        int batchSize,
+        DateTimeOffset initiatedAt,
+        CancellationToken cancellationToken = default)
+    {
+        if (batchSize <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(batchSize), "Batch size must be greater than zero.");
+        }
+
+        var candidates = await dbContext.ExportRequests
+            .AsNoTracking()
+            .Where(request => request.ExportStatus == ExportStatus.Processing)
+            .OrderBy(request => request.RequestedTime)
+            .ThenBy(request => request.ExportId)
+            .Select(request => request.ExportId)
+            .Take(batchSize)
+            .ToListAsync(cancellationToken);
+
+        var claimedExports = new List<ExportClaim>(candidates.Count);
+        foreach (var exportId in candidates)
+        {
+            var claimToken = Guid.NewGuid();
+            var claimed = await dbContext.ExportRequests
+                .Where(request =>
+                    request.ExportId == exportId &&
+                    request.ExportStatus == ExportStatus.Processing)
+                .ExecuteUpdateAsync(
+                    setters => setters
+                        .SetProperty(request => request.ExportStatus, ExportStatus.ExportInitiated)
+                        .SetProperty(request => request.ExportInitiatedAt, initiatedAt)
+                        .SetProperty(request => request.ExportClaimToken, (Guid?)claimToken),
+                    cancellationToken);
+
+            if (claimed == 1)
+            {
+                claimedExports.Add(new ExportClaim(exportId, claimToken));
+            }
+        }
+
+        return claimedExports;
+    }
+
+    public async Task<bool> RenewExportClaimAsync(
+        Guid exportId,
+        Guid claimToken,
+        DateTimeOffset renewedAt,
+        CancellationToken cancellationToken = default)
+    {
+        var renewed = await dbContext.ExportRequests
+            .Where(request =>
+                request.ExportId == exportId &&
+                request.ExportStatus == ExportStatus.ExportInitiated &&
+                request.ExportClaimToken == claimToken)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(request => request.ExportInitiatedAt, renewedAt),
+                cancellationToken);
+
+        return renewed == 1;
+    }
+
+    public Task<int> RequeueStaleExportsAsync(
+        DateTimeOffset initiatedBefore,
+        CancellationToken cancellationToken = default) =>
+        dbContext.ExportRequests
+            .Where(request =>
+                request.ExportStatus == ExportStatus.ExportInitiated &&
+                request.ExportInitiatedAt < initiatedBefore)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(request => request.ExportStatus, ExportStatus.Processing)
+                    .SetProperty(request => request.ExportInitiatedAt, (DateTimeOffset?)null)
+                    .SetProperty(request => request.ExportClaimToken, (Guid?)null),
+                cancellationToken);
+
+    public Task ReleaseExportClaimAsync(
+        Guid exportId,
+        Guid claimToken,
+        CancellationToken cancellationToken = default) =>
+        dbContext.ExportRequests
+            .Where(request =>
+                request.ExportId == exportId &&
+                request.ExportStatus == ExportStatus.ExportInitiated &&
+                request.ExportClaimToken == claimToken)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(request => request.ExportStatus, ExportStatus.Processing)
+                    .SetProperty(request => request.ExportInitiatedAt, (DateTimeOffset?)null)
+                    .SetProperty(request => request.ExportClaimToken, (Guid?)null),
+                cancellationToken);
 }

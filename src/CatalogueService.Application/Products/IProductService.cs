@@ -13,9 +13,18 @@ public interface IProductService
 
     Task<bool> UpdateImageAsync(string fileId, string oldBlobName, Stream file, UpdateImageCommand command, CancellationToken cancellationToken);
 
-    Task<Stream> ExportProducts();
+    Task<Stream> ExportProducts(CancellationToken cancellationToken = default);
 
     Task<Guid> ExportProductsOffline(CreateExportRequestCommand command, CancellationToken cancellationToken = default);
 
-    Task<bool> SaveExportFileAsync(Guid exportId, CancellationToken cancellationToken = default);
+    Task<ExportRequestStatusDto?> RequestExportProcessingAsync(
+        Guid exportId,
+        CancellationToken cancellationToken = default);
+    Task<ExportRequestStatusDto?> GetExportStatusAsync(
+        Guid exportId,
+        CancellationToken cancellationToken = default);
+    Task ProcessExportAsync(
+        Guid exportId,
+        Guid claimToken,
+        CancellationToken cancellationToken = default);
 }

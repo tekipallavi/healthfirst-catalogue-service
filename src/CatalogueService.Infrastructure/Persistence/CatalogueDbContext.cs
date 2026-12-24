@@ -48,5 +48,7 @@ public sealed class CatalogueDbContext(DbContextOptions<CatalogueDbContext> opti
                 status => Enum.Parse<ExportStatus>(status, ignoreCase: true))
             .HasMaxLength(20)
             .IsRequired();
+        exportRequest.Property(x => x.ExportClaimToken).IsConcurrencyToken();
+        exportRequest.HasIndex(x => new { x.ExportStatus, x.RequestedTime });
     }
 }

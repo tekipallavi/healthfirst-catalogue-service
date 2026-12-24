@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using CatalogueService.Domain;
 using OfficeOpenXml;
 
@@ -101,11 +102,11 @@ public sealed class ProductService(
     }
 
 
-    public async Task<Stream> ExportProducts()
+    public async Task<Stream> ExportProducts(CancellationToken cancellationToken = default)
     {
-        var products = await productRepository.GetAllProductsAsync();
+        var products = await productRepository.GetAllProductsAsync(cancellationToken);
 
-        var package = new ExcelPackage();
+        using var package = new ExcelPackage();
         var sheet = package.Workbook.Worksheets.Add("ExportedProducts");
         var headers = typeof(Product).GetProperties().Where(c => c.Name != "Images").Select(c => c.Name).ToArray();
         var index = 1;
@@ -117,6 +118,7 @@ public sealed class ProductService(
         var row = 2;
         foreach (var product in products)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             sheet.Cells[row, 1].Value = product.Id;
             sheet.Cells[row, 2].Value = product.Name;
             sheet.Cells[row, 3].Value = product.Description;
@@ -128,7 +130,7 @@ public sealed class ProductService(
             row++;
         }
         var exportStream = new MemoryStream();
-        await package.SaveAsAsync(exportStream);
+        await package.SaveAsAsync(exportStream, cancellationToken);
         exportStream.Position = 0;
 
         return exportStream;
@@ -139,58 +141,149 @@ public sealed class ProductService(
         CancellationToken cancellationToken = default)
     {
         var exportRequest = new ExportRequestEntry(command.ExportType, command.SearchTerm);
-        await exportQueuePublisher.PublishExportRequestedAsync(
-            new ExportRequestedMessage(
-                exportRequest.ExportId,
-                exportRequest.ExportType,
-                exportRequest.SearchTerm),
-            cancellationToken);
         await productRepository.AddExportRequestAsync(exportRequest, cancellationToken);
-        return exportRequest.ExportId;
-    }
-
-    public async Task<bool> SaveExportFileAsync(
-        Guid exportId,
-        CancellationToken cancellationToken = default)
-    {
-        var exportRequest = await productRepository.GetExportRequestAsync(exportId, cancellationToken);
-        if (exportRequest is null)
-        {
-            return false;
-        }
-
-        await using var exportStream = await ExportProducts();
-        var blobName = await blobStorage.UploadFileAsync(
-            exportStream,
-            $"export_{exportId:N}.xlsx",
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            cancellationToken);
-
         try
         {
-            exportRequest.MarkExported(blobName);
-            await productRepository.UpdateExportRequestAsync(exportRequest, cancellationToken);
+            await exportQueuePublisher.PublishExportRequestedAsync(
+                new ExportRequestedMessage(
+                    exportRequest.ExportId,
+                    exportRequest.ExportType,
+                    exportRequest.SearchTerm),
+                cancellationToken);
         }
-        catch (Exception metadataException)
+        catch (Exception publishException)
         {
             try
             {
-                await blobStorage.DeleteFileAsync(blobName, CancellationToken.None);
+                exportRequest.MarkError();
+                await productRepository.UpdateExportRequestAsync(exportRequest, CancellationToken.None);
             }
-            catch (Exception cleanupException)
+            catch (Exception statusException)
             {
                 throw new AggregateException(
-                    $"Saving export metadata failed and uploaded blob '{blobName}' could not be removed.",
-                    metadataException,
-                    cleanupException);
+                    $"Publishing export request '{exportRequest.ExportId}' failed and its error status could not be saved.",
+                    publishException,
+                    statusException);
             }
 
             throw;
         }
 
-        return true;
+        return exportRequest.ExportId;
     }
 
+    public async Task<ExportRequestStatusDto?> RequestExportProcessingAsync(
+        Guid exportId,
+        CancellationToken cancellationToken = default)
+    {
+        var status = await productRepository.RequestExportProcessingAsync(exportId, cancellationToken);
+        if (status is null)
+        {
+            return null;
+        }
+
+        return await GetExportStatusAsync(exportId, cancellationToken);
+    }
+
+    public async Task<ExportRequestStatusDto?> GetExportStatusAsync(
+        Guid exportId,
+        CancellationToken cancellationToken = default)
+    {
+        var exportRequest = await productRepository.GetExportRequestAsync(exportId, cancellationToken);
+        return exportRequest is null ? null : ToExportRequestStatusDto(exportRequest);
+    }
+
+    public async Task ProcessExportAsync(
+        Guid exportId,
+        Guid claimToken,
+        CancellationToken cancellationToken = default)
+    {
+        var exportRequest = await productRepository.GetExportRequestAsync(exportId, cancellationToken)
+            ?? throw new InvalidOperationException($"Export request '{exportId}' no longer exists.");
+
+        if (exportRequest.ExportStatus != ExportStatus.ExportInitiated ||
+            exportRequest.ExportClaimToken != claimToken)
+        {
+            throw new InvalidOperationException(
+                $"Export request '{exportId}' is in status '{exportRequest.ExportStatus}' and cannot be processed.");
+        }
+
+        string? blobName = null;
+        try
+        {
+            await using var exportStream = await ExportProducts(cancellationToken);
+            blobName = await blobStorage.UploadFileAsync(
+                exportStream,
+                $"export_{exportId:N}_{claimToken:N}.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                cancellationToken);
+
+            exportRequest.MarkExported(blobName);
+            await productRepository.UpdateExportRequestAsync(exportRequest, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            if (blobName is not null)
+            {
+                try
+                {
+                    await blobStorage.DeleteFileAsync(blobName, CancellationToken.None);
+                }
+                catch (Exception cleanupException)
+                {
+                    throw new AggregateException(
+                        $"Export was cancelled and uploaded blob '{blobName}' could not be removed.",
+                        cleanupException);
+                }
+            }
+
+            throw;
+        }
+        catch (Exception exportException)
+        {
+            Exception failure = exportException;
+            if (blobName is not null)
+            {
+                try
+                {
+                    await blobStorage.DeleteFileAsync(blobName, CancellationToken.None);
+                }
+                catch (Exception cleanupException)
+                {
+                    failure = new AggregateException(
+                        $"Export failed and uploaded blob '{blobName}' could not be removed.",
+                        exportException,
+                        cleanupException);
+                }
+            }
+
+            try
+            {
+                exportRequest.MarkError();
+                await productRepository.UpdateExportRequestAsync(exportRequest, CancellationToken.None);
+            }
+            catch (Exception statusException)
+            {
+                throw new AggregateException(
+                    $"Export '{exportId}' failed and its error status could not be saved.",
+                    failure,
+                    statusException);
+            }
+
+            if (!ReferenceEquals(failure, exportException))
+            {
+                ExceptionDispatchInfo.Capture(failure).Throw();
+            }
+
+            throw;
+        }
+    }
+
+    private static ExportRequestStatusDto ToExportRequestStatusDto(ExportRequestEntry exportRequest) =>
+        new(
+            exportRequest.ExportId,
+            exportRequest.ExportStatus,
+            exportRequest.ExportStatus == ExportStatus.Exported ? exportRequest.BlobName : null);
 
     private static ProductDto ToDto(Product product) =>
         new(

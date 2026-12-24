@@ -33,6 +33,13 @@ namespace CatalogueService.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<DateTimeOffset?>("ExportInitiatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("ExportClaimToken")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("BlobName")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -48,6 +55,8 @@ namespace CatalogueService.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("ExportId");
+
+                    b.HasIndex("ExportStatus", "RequestedTime");
 
                     b.ToTable("ExportRequestTable", (string)null);
                 });

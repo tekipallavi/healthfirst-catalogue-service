@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using CatalogueService.Api.Products;
 using CatalogueService.Application.Products;
 using CatalogueService.Infrastructure;
+using CatalogueService.Infrastructure.BackgroundJobs;
 using CatalogueService.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -9,6 +10,15 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
 builder.Services.AddValidation();
 builder.Services.AddProblemDetails();
+builder.Services.AddOptions<ExportProcessingOptions>()
+    .Bind(builder.Configuration.GetSection(ExportProcessingOptions.SectionName))
+    .Validate(
+        options => options.PollingIntervalSeconds > 0 &&
+                   options.PollingIntervalSeconds <= 3600 &&
+                   options.MaxConcurrentExports is > 0 and <= 64 &&
+                   options.StaleExportTimeoutMinutes is >= 3 and <= 10080,
+        "ExportProcessing settings are outside their supported ranges.")
+    .ValidateOnStart();
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 

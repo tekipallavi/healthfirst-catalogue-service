@@ -1,0 +1,17 @@
+@baseUrl = http://localhost:5284/api
+@exportId = replace-with-exportID-from-create-response
+
+### Create an export request
+POST {{baseUrl}}/export/export-offline
+Content-Type: application/json
+
+{
+  "exportType": "products",
+  "searchTerm": null
+}
+
+### Queue file creation for an existing export request
+POST {{baseUrl}}/export/{{exportId}}/save-export-file
+
+### Check export status
+GET {{baseUrl}}/export/{{exportId}}
